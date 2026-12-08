@@ -48,6 +48,7 @@
     const SUPABASE_CONFIG = { url: 'https://ukesidnnvqmuynsppdvm.supabase.co', anonKey: 'sb_publishable_J9uvqhx_I5yE2u5L4IY8gw_4NJ1kGei' };
     let sbClient = null;
     let currentUser = null;
+    let isAdminUser = false;
     let authMode = 'login';
     let currentAdminTab = 'settings';
 
@@ -64,10 +65,39 @@
 
     try {
       const savedSb = localStorage.getItem('amal_supabase_cfg');
-      if (savedSb) Object.assign(SUPABASE_CONFIG, JSON.parse(savedSb));
+      if (savedSb) {
+        const parsedSb = JSON.parse(savedSb);
+        if (parsedSb?.url) SUPABASE_CONFIG.url = parsedSb.url;
+        if (parsedSb?.anonKey) SUPABASE_CONFIG.anonKey = parsedSb.anonKey;
+      }
       const savedSettings = localStorage.getItem('amal_site_settings');
       if (savedSettings) Object.assign(SITE_SETTINGS, JSON.parse(savedSettings));
     } catch (e) {}
+
+    function updateAdminVisibility() {
+      const hBtn = document.getElementById('adminHeaderBtn');
+      const mBtn = document.getElementById('authAdminBtn');
+      if (hBtn) hBtn.classList.toggle('hidden', !isAdminUser);
+      if (mBtn) mBtn.classList.toggle('hidden', !isAdminUser);
+    }
+
+    async function checkAdminRole(user) {
+      isAdminUser = false;
+      if (sbClient && user && user.id) {
+        try {
+          const { data } = await sbClient
+            .from('profiles')
+            .select('role')
+            .eq('id', user.id)
+            .maybeSingle();
+          isAdminUser = data?.role === 'admin';
+        } catch (e) {
+          isAdminUser = false;
+        }
+      }
+      updateAdminVisibility();
+      return isAdminUser;
+    }
 
     async function ensureUserProfile(user, fallbackName) {
       if (!sbClient || !user || !user.id) return;
@@ -82,6 +112,7 @@
     }
 
     function initSupabaseClient() {
+      updateAdminVisibility();
       if (SUPABASE_CONFIG.url && SUPABASE_CONFIG.anonKey && window.supabase) {
         try {
           sbClient = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey);
@@ -92,6 +123,11 @@
               currentUser = data.session.user;
               updateAuthUI();
               await ensureUserProfile(currentUser);
+              await checkAdminRole(currentUser);
+            }
+            if (window.location.hash === '#admin') {
+              if (isAdminUser) openAdminPanel();
+              else openModal('authModal');
             }
           });
         } catch (e) {
@@ -154,8 +190,23 @@
       if (ad) ad.textContent = SITE_SETTINGS.address;
     }
 
+    function setAuthMessage(msg, isError = true) {
+      const box = document.getElementById('authErrorBox');
+      if (!box) return;
+      if (!msg) {
+        box.classList.add('hidden');
+        box.textContent = '';
+        return;
+      }
+      box.className = isError
+        ? 'p-3 rounded-xl bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-xs'
+        : 'p-3 rounded-xl bg-amber-50 dark:bg-amber-400/10 border border-amber-300 dark:border-amber-400/30 text-zinc-800 dark:text-amber-200 text-xs';
+      box.textContent = msg;
+    }
+
     function switchAuthMode(mode) {
       authMode = mode;
+      setAuthMessage('');
       document.getElementById('authNameWrap').classList.toggle('hidden', mode === 'login');
       document.getElementById('authSubmitBtn').textContent = mode === 'login' ? 'Sign In' : 'Create Account';
       document.getElementById('authTabLogin').className = mode === 'login' ? 'flex-1 py-2 rounded-lg bg-white dark:bg-zinc-900 shadow-sm' : 'flex-1 py-2 rounded-lg text-zinc-500';
@@ -174,41 +225,77 @@
       } else {
         document.getElementById('authHeaderBtn').textContent = 'Sign in / Register';
       }
+      updateAdminVisibility();
     }
 
     async function submitAuth(e) {
       e.preventDefault();
+      setAuthMessage('');
       const email = document.getElementById('authEmailInput').value.trim();
       const password = document.getElementById('authPassInput').value;
       const fullName = document.getElementById('authNameInput').value.trim() || email.split('@')[0];
+      const submitBtn = document.getElementById('authSubmitBtn');
+      const prevLabel = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = authMode === 'signup' ? 'Creating Account...' : 'Signing In...';
 
-      if (sbClient) {
-        const res = authMode === 'signup'
-          ? await sbClient.auth.signUp({ email, password, options: { data: { full_name: fullName } } })
-          : await sbClient.auth.signInWithPassword({ email, password });
-        if (res.error) { showToast('Auth error: ' + res.error.message); return; }
-        currentUser = res.data.user;
-        await ensureUserProfile(currentUser, fullName);
-        updateAuthUI();
-        closeModal('authModal');
-        showToast(authMode === 'signup' ? 'Account created in Supabase!' : 'Signed in successfully!');
-      } else {
-        currentUser = { email, user_metadata: { full_name: fullName } };
-        updateAuthUI();
-        closeModal('authModal');
-        showToast(`Signed in locally as ${fullName}. Connect Supabase in Admin for cloud auth.`);
+      try {
+        if (sbClient) {
+          const res = authMode === 'signup'
+            ? await sbClient.auth.signUp({ email, password, options: { data: { full_name: fullName } } })
+            : await sbClient.auth.signInWithPassword({ email, password });
+
+          if (res.error) {
+            const rawMsg = res.error.message || 'Authentication failed.';
+            const friendly = /rate limit/i.test(rawMsg)
+              ? 'Email confirmation rate limit exceeded on Supabase. Disable "Confirm email" in Supabase Auth -> Providers -> Email (or connect Resend SMTP) so sign-ups work without email limits.'
+              : rawMsg;
+            setAuthMessage(friendly, true);
+            showToast('Auth error: ' + rawMsg);
+            return;
+          }
+
+          if (authMode === 'signup' && res.data?.user && !res.data?.session) {
+            switchAuthMode('login');
+            setAuthMessage('Account created! Please check your email inbox and click the confirmation link before signing in.', false);
+            showToast('Account created! Check your inbox to confirm your email.');
+            return;
+          }
+
+          currentUser = res.data.user;
+          await ensureUserProfile(currentUser, fullName);
+          await checkAdminRole(currentUser);
+          updateAuthUI();
+          closeModal('authModal');
+          showToast(
+            isAdminUser
+              ? 'Signed in as Admin! Use the Admin button in the top bar.'
+              : (authMode === 'signup' ? 'Account created & signed in!' : 'Signed in successfully!')
+          );
+        } else {
+          showToast('Supabase is not connected.');
+        }
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = prevLabel;
       }
     }
 
     async function signOutUser() {
       if (sbClient) await sbClient.auth.signOut();
       currentUser = null;
+      isAdminUser = false;
       updateAuthUI();
       closeModal('authModal');
       showToast('Signed out.');
     }
 
     function openAdminPanel() {
+      if (!isAdminUser) {
+        showToast('Admin access required. Please sign in with your admin account.');
+        openModal('authModal');
+        return;
+      }
       openModal('adminModal');
       switchAdminTab(currentAdminTab);
     }
@@ -518,7 +605,7 @@
           <i data-lucide="moon" id="themeIconMoon" class="w-3.5 h-3.5 text-amber-400"></i>
           <span id="themeLabel">Light</span>
         </button>
-        <button type="button" onclick="openAdminPanel()" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-zinc-800 border border-amber-400/50 text-amber-400 font-semibold hover:bg-zinc-700 transition-colors"><i data-lucide="settings" class="w-3 h-3"></i><span>Admin</span></button>
+        <button type="button" id="adminHeaderBtn" onclick="openAdminPanel()" class="hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-zinc-800 border border-amber-400/50 text-amber-400 font-semibold hover:bg-zinc-700 transition-colors"><i data-lucide="settings" class="w-3 h-3"></i><span>Admin</span></button>
         <button type="button" id="authHeaderBtn" onclick="openModal('authModal')" class="px-2.5 py-1 rounded-full brand-gradient text-zinc-950 font-semibold hover:opacity-90 transition-opacity">
           Sign in / Register
         </button>
@@ -1275,9 +1362,10 @@
           </div>
           <input id="authEmailInput" type="email" required placeholder="Email Address" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-sm" />
           <input id="authPassInput" type="password" required minlength="6" placeholder="Password (min 6 chars)" class="w-full px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-sm" />
+          <div id="authErrorBox" class="hidden"></div>
           <button type="submit" id="authSubmitBtn" class="w-full py-3 rounded-xl brand-gradient text-zinc-950 font-bold text-sm">Sign In</button>
         </form>
-        <p id="authModeHint" class="mt-3 text-[11px] text-zinc-500 text-center">Connected to Supabase Auth when configured in Admin → Supabase Config.</p>
+        <p id="authModeHint" class="mt-3 text-[11px] text-zinc-500 text-center">Sign in or create an Al Amal account to track bookings.</p>
       </div>
       <div id="authLoggedInView" class="hidden space-y-4">
         <div class="p-4 rounded-2xl bg-amber-50 dark:bg-amber-400/10 border border-amber-300 dark:border-amber-400/30">
@@ -1286,7 +1374,7 @@
           <div id="authUserEmailDisplay" class="text-xs text-zinc-500"></div>
         </div>
         <div class="flex gap-2">
-          <button type="button" onclick="closeModal('authModal'); openAdminPanel()" class="flex-1 py-2.5 rounded-xl bg-zinc-900 dark:bg-amber-400 text-white dark:text-zinc-950 font-bold text-xs">Open Admin Panel</button>
+          <button type="button" id="authAdminBtn" onclick="closeModal('authModal'); openAdminPanel()" class="hidden flex-1 py-2.5 rounded-xl bg-zinc-900 dark:bg-amber-400 text-white dark:text-zinc-950 font-bold text-xs">Open Admin Panel</button>
           <button type="button" onclick="signOutUser()" class="px-4 py-2.5 rounded-xl border border-zinc-300 dark:border-zinc-700 text-xs font-bold">Sign Out</button>
         </div>
       </div>
