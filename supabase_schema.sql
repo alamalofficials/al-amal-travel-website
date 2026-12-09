@@ -113,13 +113,7 @@ create or replace function public.is_admin() returns boolean as $$
   select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin');
 $$ language sql security definer;
 
--- Public Read (drop-if-exists so the script can be re-run safely)
-drop policy if exists "Public read site_settings" on public.site_settings;
-drop policy if exists "Public read visas" on public.visas;
-drop policy if exists "Public read umrah_packages" on public.umrah_packages;
-drop policy if exists "Public read tours" on public.tours;
-drop policy if exists "Public read promotions" on public.promotions;
-drop policy if exists "Public read notifications" on public.notifications;
+-- Public Read
 create policy "Public read site_settings" on public.site_settings for select using (true);
 create policy "Public read visas" on public.visas for select using (true);
 create policy "Public read umrah_packages" on public.umrah_packages for select using (true);
@@ -128,22 +122,12 @@ create policy "Public read promotions" on public.promotions for select using (tr
 create policy "Public read notifications" on public.notifications for select using (true);
 
 -- Bookings
-drop policy if exists "Anyone create bookings" on public.bookings;
-drop policy if exists "Public read bookings" on public.bookings;
-drop policy if exists "Admin update bookings" on public.bookings;
-drop policy if exists "Admin delete bookings" on public.bookings;
 create policy "Anyone create bookings" on public.bookings for insert with check (true);
 create policy "Public read bookings" on public.bookings for select using (true);
 create policy "Admin update bookings" on public.bookings for update using (public.is_admin());
 create policy "Admin delete bookings" on public.bookings for delete using (public.is_admin());
 
 -- Admin Full CRUD
-drop policy if exists "Admin manage site_settings" on public.site_settings;
-drop policy if exists "Admin manage visas" on public.visas;
-drop policy if exists "Admin manage umrah" on public.umrah_packages;
-drop policy if exists "Admin manage tours" on public.tours;
-drop policy if exists "Admin manage promotions" on public.promotions;
-drop policy if exists "Admin manage notifications" on public.notifications;
 create policy "Admin manage site_settings" on public.site_settings for all using (public.is_admin());
 create policy "Admin manage visas" on public.visas for all using (public.is_admin());
 create policy "Admin manage umrah" on public.umrah_packages for all using (public.is_admin());
@@ -152,32 +136,41 @@ create policy "Admin manage promotions" on public.promotions for all using (publ
 create policy "Admin manage notifications" on public.notifications for all using (public.is_admin());
 
 -- Profiles
-drop policy if exists "Users read own or admin all profiles" on public.profiles;
-drop policy if exists "Users insert own profile" on public.profiles;
-drop policy if exists "Admin update profiles" on public.profiles;
 create policy "Users read own or admin all profiles" on public.profiles for select using (auth.uid() = id or public.is_admin());
 create policy "Users insert own profile" on public.profiles for insert with check (auth.uid() = id);
 create policy "Admin update profiles" on public.profiles for update using (public.is_admin());
 
 -- Storage Bucket for Admin Image Uploads
 insert into storage.buckets (id, name, public) values ('site-media', 'site-media', true) on conflict (id) do nothing;
-drop policy if exists "Public read site-media" on storage.objects;
-drop policy if exists "Admin upload site-media" on storage.objects;
-drop policy if exists "Admin delete site-media" on storage.objects;
 create policy "Public read site-media" on storage.objects for select using (bucket_id = 'site-media');
 create policy "Admin upload site-media" on storage.objects for insert with check (bucket_id = 'site-media' and public.is_admin());
 create policy "Admin delete site-media" on storage.objects for delete using (bucket_id = 'site-media' and public.is_admin());
 
--- Realtime for instant push notifications (idempotent)
-do $$
-begin
-  if not exists (
-    select 1 from pg_publication_tables
-    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'notifications'
-  ) then
-    alter publication supabase_realtime add table public.notifications;
-  end if;
-end
-$$;
+-- Realtime for instant push notifications
+alter publication supabase_realtime add table public.notifications;
 
 insert into public.site_settings (id) values ('main') on conflict (id) do nothing;
+
+-- 100% Website Customization columns on site_settings
+alter table public.site_settings add column if not exists testimonials jsonb default '[]'::jsonb;
+alter table public.site_settings add column if not exists spotlights jsonb default '[]'::jsonb;
+
+-- Auto-create profile row on every user signup + backfill existing auth.users
+create or replace function public.handle_new_user() returns trigger as $$
+begin
+  insert into public.profiles (id, full_name, email, role)
+  values (new.id, coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email, '@', 1)), new.email, 'customer')
+  on conflict (id) do nothing;
+  return new;
+end;
+$$ language plpgsql security definer;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure public.handle_new_user();
+
+insert into public.profiles (id, full_name, email, role)
+select id, coalesce(raw_user_meta_data->>'full_name', split_part(email, '@', 1)), email, 'customer'
+from auth.users
+on conflict (id) do nothing;

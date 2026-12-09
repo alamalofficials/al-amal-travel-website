@@ -13,7 +13,7 @@ export default async function handler(req, res) {
   try {
     await resend.emails.send({
       from: fromAddr,
-      to: ['alamal.officials@gmail.com'],
+      to: ['Support@alamaltravel.com'],
       bcc: cleanEmails.slice(0, 50),
       subject: title || 'Special Offer from Al Amal Travel & Tourism',
       html: `

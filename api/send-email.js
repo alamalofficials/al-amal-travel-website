@@ -11,7 +11,7 @@ export default async function handler(req, res) {
   try {
     await resend.emails.send({
       from: fromAddr,
-      to: ['alamal.officials@gmail.com'],
+      to: ['Support@alamaltravel.com'],
       subject: type === 'status_update'
         ? `Status Updated (${ref}): ${status}`
         : `New Travel Enquiry (${ref}): ${item}`,

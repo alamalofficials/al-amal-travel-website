@@ -2,7 +2,6 @@
   "name": "al-amal-travel-website",
   "version": "2.0.0",
   "private": true,
-  "type": "module",
   "dependencies": {
     "resend": "^4.0.0",
     "@supabase/supabase-js": "^2.47.0"

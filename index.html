@@ -163,6 +163,7 @@
           : await sbClient.auth.signInWithPassword({ email, password });
         if (res.error) { showToast('Auth error: ' + res.error.message); return; }
         currentUser = res.data.user;
+        if (currentUser) { sbClient.from('profiles').upsert({ id: currentUser.id, full_name: fullName, email: currentUser.email }).then(() => {}); }
         updateAuthUI();
         closeModal('authModal');
         showToast(authMode === 'signup' ? 'Account created in Supabase!' : 'Signed in successfully!');

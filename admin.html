@@ -128,6 +128,44 @@
       if (!CFG.key && saved.anonKey) CFG.key = saved.anonKey;
     } catch (e) {}
 
+
+    const DEFAULT_VISAS = [
+      { country: 'UAE 30 Days (Dubai ID)', region: 'Middle East', price: 35000, processing_time: '3–5 Working Days', validity: '60 Days', docs: ['Passport scan (6+ months valid)', 'CNIC copy', 'White-background photo'] },
+      { country: 'UAE 60 Days (Dubai ID)', region: 'Middle East', price: 49500, processing_time: '3–5 Working Days', validity: '60 Days', docs: ['Passport scan (6+ months valid)', 'CNIC copy', 'White-background photo'] },
+      { country: 'Turkey (Türkiye)', region: 'Middle East', price: 25000, processing_time: '5–7 Working Days', validity: '90 Days', docs: ['Original Passport', 'Bank statement (6 months)', 'FRC & Employment letter'] },
+      { country: 'United Kingdom', region: 'UK & Ireland', price: 95000, processing_time: '15–20 Working Days', validity: '6 Months', docs: ['Original Passport', '6-month bank statement', 'Tax returns / NTN'] },
+      { country: 'France (Schengen)', region: 'Schengen', price: 50000, processing_time: '15 Working Days', validity: 'Up to 90 Days', docs: ['Passport', 'Travel insurance', 'Bank statement', 'Hotel & flight itinerary'] },
+      { country: 'Malaysia', region: 'East & SE Asia', price: 18500, processing_time: '3–5 Working Days', validity: '30 Days', docs: ['Passport scan', 'Photo', 'Bank statement', 'Return flight'] },
+      { country: 'Azerbaijan (E-Visa)', region: 'Central Asia', price: 13500, processing_time: '3 Working Days', validity: '90 Days', docs: ['Passport scan', 'CNIC copy'] }
+    ];
+    const DEFAULT_UMRAH = [
+      { id: 'UP-129572', title: '15-Night Umrah · Islamabad / Lahore → Jeddah', badge: '28 Seats Available', flight: 'Pakistan International (PIA) · 40kg Baggage', child_price: 239000, infant_price: 97000, hotels: [{ makkah: 'Ajwa Ziyafa Hotel (Shuttle · 9N)', madinah: 'Najoom Al Fiddi (6N)', sharing: 259502, quad: 264456, triple: 272713, double: 289228 }, { makkah: 'Qila Ajyad Hotel (1000m · 9N)', madinah: 'Kinan / Dar Ajyal (750–900m · 6N)', sharing: 272763, quad: 281032, triple: 294815, double: 322380 }] },
+      { id: 'UP-120929', title: '18-Night Umrah · Islamabad / Multan → Jeddah', badge: '50 Seats Available', flight: 'Pakistan International (PIA) · 40kg Baggage', child_price: 249000, infant_price: 94000, hotels: [{ makkah: 'Ajwa Ziyafa Hotel (Shuttle · 10N)', madinah: 'Kinan / Dar Ajyal (750–900m · 8N)', sharing: 278113, quad: 285210, triple: 297038, double: 320695 }] },
+      { id: 'UP-129478', title: '20-Night Umrah · Lahore → Jeddah', badge: 'Best Value Long Stay', flight: 'AirSial PF-716/717 · LHE 21:20 → JED 01:35', child_price: 238000, infant_price: 97000, hotels: [{ makkah: 'Ajwa Ziyafa Hotel (Shuttle · 12N)', madinah: 'Najoom Al Fiddi (8N)', sharing: 265505, quad: 272210, triple: 283385, double: 305735 }] }
+    ];
+    const DEFAULT_TOURS = [
+      { title: 'Dubai Group Tour — Families Only', type: 'Group Tour', country: 'United Arab Emirates', days: '5 Days', price: 145000, image_url: './images/dubai.jpg', note: 'Customizable dates · Hotel + Visa + Desert Safari' },
+      { title: 'Turkey — Istanbul Discovery', type: 'Group Tour', country: 'Türkiye', days: '7 Days', price: 185000, image_url: './images/istanbul.jpg', note: 'Bosphorus cruise, Old City & Bursa tour' },
+      { title: 'Baku Group Tour', type: 'Group Tour', country: 'Azerbaijan', days: '6 Days', price: 100000, image_url: './images/hero.jpg', note: 'City tour, Gabala & Shahdag day trip' },
+      { title: 'Malaysia — KL & Langkawi', type: 'Group Tour', country: 'Malaysia', days: '7 Days', price: 145000, image_url: './images/dubai.jpg', note: 'Genting Highlands, Batu Caves & Island hopping' },
+      { title: 'Maldives Private Escape', type: 'Private Tour', country: 'Maldives', days: '5 Days', price: 400000, image_url: './images/hero.jpg', note: 'Beachfront resort, speedboat transfers & meals' },
+      { title: 'Kalam Swat Adventure', type: 'Private Tour', country: 'Pakistan', days: '4 Days', price: 29900, image_url: './images/istanbul.jpg', note: 'Limited time offer · Transport & deluxe stay' }
+    ];
+
+    async function seedDefaultCatalogToSupabase() {
+      if (!sb) return showToast('Connect Supabase first.');
+      try {
+        if (!state.visas.length) await sb.from('visas').insert(DEFAULT_VISAS);
+        if (!state.umrah.length) await sb.from('umrah_packages').upsert(DEFAULT_UMRAH);
+        if (!state.tours.length) await sb.from('tours').insert(DEFAULT_TOURS);
+        await loadAllData();
+        renderTab();
+        showToast('Default Visas, Umrah & Tours imported into Supabase!');
+      } catch (e) {
+        showToast('Import error: ' + e.message);
+      }
+    }
+
     let sb = null;
     let currentTab = 'overview';
     let state = {
@@ -349,7 +387,7 @@
         el.innerHTML = `
           <div class="flex justify-between items-center mb-4">
             <p class="text-xs text-zinc-500">${state.visas.length} destinations configured.</p>
-            <button type="button" onclick="openVisaEditModal()" class="px-4 py-2 rounded-xl brand-gradient text-zinc-950 font-bold text-xs">+ Add Visa</button>
+            <button type="button" onclick="seedDefaultCatalogToSupabase()" class="px-3 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white font-bold text-xs">Import Defaults</button><button type="button" onclick="openVisaEditModal()" class="px-4 py-2 rounded-xl brand-gradient text-zinc-950 font-bold text-xs">+ Add Visa</button>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             ${state.visas.map((v, i) => `
@@ -365,7 +403,7 @@
         el.innerHTML = `
           <div class="flex justify-between items-center mb-4">
             <p class="text-xs text-zinc-500">Manage Umrah departures, flight details, and hotel combinations.</p>
-            <button type="button" onclick="openUmrahEditModal()" class="px-4 py-2 rounded-xl brand-gradient text-zinc-950 font-bold text-xs">+ Add Umrah Package</button>
+            <button type="button" onclick="seedDefaultCatalogToSupabase()" class="px-3 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white font-bold text-xs">Import Defaults</button><button type="button" onclick="openUmrahEditModal()" class="px-4 py-2 rounded-xl brand-gradient text-zinc-950 font-bold text-xs">+ Add Umrah Package</button>
           </div>
           <div class="space-y-3">
             ${state.umrah.map((u, i) => `
@@ -381,7 +419,7 @@
         el.innerHTML = `
           <div class="flex justify-between items-center mb-4">
             <p class="text-xs text-zinc-500">Add, edit, or upload new cover photos for Group &amp; Private Tours.</p>
-            <button type="button" onclick="openTourEditModal()" class="px-4 py-2 rounded-xl brand-gradient text-zinc-950 font-bold text-xs">+ Add Tour</button>
+            <button type="button" onclick="seedDefaultCatalogToSupabase()" class="px-3 py-2 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white font-bold text-xs">Import Defaults</button><button type="button" onclick="openTourEditModal()" class="px-4 py-2 rounded-xl brand-gradient text-zinc-950 font-bold text-xs">+ Add Tour</button>
           </div>
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             ${state.tours.map((t, i) => `
@@ -448,7 +486,9 @@
             <div><label class="font-bold text-zinc-500">Phone 2</label><input id="stP2" value="${s.phone_2 || ''}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /></div>
             <div><label class="font-bold text-zinc-500">Email</label><input id="stEmail" value="${s.email || ''}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /></div>
             <div><label class="font-bold text-zinc-500">WhatsApp (92...)</label><input id="stWa" value="${s.whatsapp_number || ''}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /></div>
-            <div class="sm:col-span-2"><button type="submit" class="px-6 py-2.5 rounded-xl brand-gradient text-zinc-950 font-bold">Save Site Settings</button></div>
+                        <div><label class="font-bold text-zinc-500">Hero Banner Image</label><input id="stHeroImg" value="${s.hero_image || './images/hero.jpg'}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /><input type="file" accept="image/*" onchange="handleFileUpload(this, 'stHeroImg')" class="mt-1 text-[11px]" /></div>
+            <div><label class="font-bold text-zinc-500">Agency Logo Image</label><input id="stLogoImg" value="${s.logo_image || './images/logo.png'}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /><input type="file" accept="image/*" onchange="handleFileUpload(this, 'stLogoImg')" class="mt-1 text-[11px]" /></div>
+            <div class="sm:col-span-2 flex flex-wrap gap-3"><button type="submit" class="px-6 py-2.5 rounded-xl brand-gradient text-zinc-950 font-bold">Save Site Settings</button><button type="button" onclick="seedDefaultCatalogToSupabase()" class="px-5 py-2.5 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white font-bold">Import Default Catalog to Supabase</button></div>
           </form>`;
       }
     }
@@ -734,7 +774,7 @@
         phone_1: document.getElementById('stP1').value,
         phone_2: document.getElementById('stP2').value,
         email: document.getElementById('stEmail').value,
-        whatsapp_number: document.getElementById('stWa').value
+        whatsapp_number: document.getElementById('stWa').value, hero_image: document.getElementById('stHeroImg').value, logo_image: document.getElementById('stLogoImg').value
       };
       if (sb) await sb.from('site_settings').upsert({ id: 'main', ...state.settings });
       showToast('Site settings saved to Supabase!');
