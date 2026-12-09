@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Dashboard — AL AMAL TRAVEL &amp; TOURISM</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] } } }
+    };
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./config.js"></script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .brand-gradient { background: linear-gradient(135deg, #F59E0B 0%, #FACC15 55%, #FDE047 100%); }
+  </style>
+</head>
+<body class="bg-zinc-100 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100 min-h-screen antialiased">
+
+  <!-- Admin Auth Gate -->
+  <div id="adminLoginGate" class="hidden min-h-screen flex items-center justify-center p-4 bg-zinc-950">
+    <div class="max-w-md w-full bg-white dark:bg-zinc-900 rounded-3xl p-7 border border-zinc-800 shadow-2xl">
+      <div class="flex items-center gap-3 mb-6">
+        <div class="w-11 h-11 rounded-2xl brand-gradient text-zinc-950 font-extrabold flex items-center justify-center text-lg">A</div>
+        <div>
+          <h1 class="font-extrabold text-lg">AL AMAL ADMIN</h1>
+          <p class="text-xs text-zinc-500">Sign in with your Admin account</p>
+        </div>
+      </div>
+      <form onsubmit="handleAdminLogin(event)" class="space-y-3">
+        <input id="admLoginEmail" type="email" required placeholder="Support@alamaltravel.com" class="w-full px-4 py-3 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-sm" />
+        <input id="admLoginPass" type="password" required placeholder="Password" class="w-full px-4 py-3 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-sm" />
+        <button type="submit" class="w-full py-3 rounded-xl brand-gradient text-zinc-950 font-extrabold text-sm">Sign In to Dashboard</button>
+      </form>
+      <p id="admLoginErr" class="mt-3 text-xs text-red-500 text-center hidden"></p>
+      <div class="mt-4 pt-4 border-t border-zinc-200 dark:border-zinc-800 text-center">
+        <a href="./index.html" class="text-xs font-semibold text-amber-500 hover:underline">← Back to Live Website</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Full-Page Dashboard -->
+  <div id="adminApp" class="hidden min-h-screen flex">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 w-64 bg-zinc-950 text-zinc-300 border-r border-zinc-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <div class="p-5 border-b border-zinc-800 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl brand-gradient text-zinc-950 font-extrabold flex items-center justify-center">A</div>
+          <div>
+            <div class="font-extrabold text-white text-sm">AL AMAL CMS</div>
+            <div class="text-[10px] text-amber-400 uppercase tracking-wider font-semibold">Production Admin</div>
+          </div>
+        </div>
+        <button type="button" onclick="toggleSidebar()" class="lg:hidden p-1 text-zinc-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1 overflow-y-auto text-xs font-semibold" id="sidebarNav">
+        <button type="button" onclick="setTab('overview')" data-tab="overview" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-amber-400 text-zinc-950"><i data-lucide="layout-dashboard" class="w-4 h-4"></i> Overview</button>
+        <button type="button" onclick="setTab('bookings')" data-tab="bookings" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-zinc-900"><i data-lucide="clipboard-list" class="w-4 h-4"></i> Bookings &amp; Enquiries</button>
+        <button type="button" onclick="setTab('promos')" data-tab="promos" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-zinc-900"><i data-lucide="flame" class="w-4 h-4"></i> Promotional Offers</button>
+        <button type="button" onclick="setTab('visas')" data-tab="visas" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-zinc-900"><i data-lucide="stamp" class="w-4 h-4"></i> Visas Manager</button>
+        <button type="button" onclick="setTab('umrah')" data-tab="umrah" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-zinc-900"><i data-lucide="moon-star" class="w-4 h-4"></i> Umrah Packages</button>
+        <button type="button" onclick="setTab('tours')" data-tab="tours" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-zinc-900"><i data-lucide="compass" class="w-4 h-4"></i> Tours &amp; Media</button>
+        <button type="button" onclick="setTab('users')" data-tab="users" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-zinc-900"><i data-lucide="users" class="w-4 h-4"></i> Users Directory</button>
+        <button type="button" onclick="setTab('push')" data-tab="push" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-zinc-900"><i data-lucide="bell-ring" class="w-4 h-4"></i> Push Notifications</button>
+        <button type="button" onclick="setTab('settings')" data-tab="settings" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-zinc-900"><i data-lucide="settings" class="w-4 h-4"></i> Site &amp; Supabase</button>
+      </nav>
+
+      <div class="p-4 border-t border-zinc-800 space-y-2">
+        <a href="./index.html" target="_blank" class="w-full py-2 px-3 rounded-xl bg-zinc-900 border border-zinc-700 text-xs font-semibold flex items-center justify-center gap-2 hover:border-amber-400 text-white">
+          <i data-lucide="external-link" class="w-3.5 h-3.5 text-amber-400"></i> View Live Site
+        </a>
+        <button type="button" onclick="adminSignOut()" class="w-full py-2 px-3 rounded-xl bg-red-500/10 text-red-400 text-xs font-semibold hover:bg-red-500/20">Sign Out</button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex-1 lg:ml-64 flex flex-col min-w-0">
+      <header class="sticky top-0 z-30 h-16 bg-white/95 dark:bg-zinc-900/95 backdrop-blur border-b border-zinc-200 dark:border-zinc-800 px-4 sm:px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <button type="button" onclick="toggleSidebar()" class="lg:hidden p-2 rounded-xl border border-zinc-200 dark:border-zinc-800"><i data-lucide="menu" class="w-5 h-5"></i></button>
+          <h2 id="pageTitle" class="font-extrabold text-base sm:text-lg">Overview</h2>
+        </div>
+        <div class="flex items-center gap-3">
+          <span id="dbBadge" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-400/15 text-amber-700 dark:text-amber-300">Connecting...</span>
+          <button type="button" onclick="toggleAdminTheme()" class="p-2 rounded-xl border border-zinc-200 dark:border-zinc-800"><i data-lucide="sun-moon" class="w-4 h-4"></i></button>
+        </div>
+      </header>
+
+      <main id="mainContent" class="p-4 sm:p-6 lg:p-8 flex-1"></main>
+    </div>
+  </div>
+
+  <!-- Slide-over Booking Detail & Edit Drawer -->
+  <div id="bookingDrawer" class="hidden fixed inset-0 z-50 bg-zinc-950/60 backdrop-blur-sm flex justify-end">
+    <div class="bg-white dark:bg-zinc-900 w-full max-w-md h-full p-6 overflow-y-auto border-l border-zinc-200 dark:border-zinc-800 shadow-2xl flex flex-col justify-between">
+      <div id="bookingDrawerBody"></div>
+    </div>
+  </div>
+
+  <!-- Universal Edit Modal (Visas / Tours / Umrah / Promos) -->
+  <div id="editModal" class="hidden fixed inset-0 z-50 bg-zinc-950/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-zinc-900 rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto border border-zinc-200 dark:border-zinc-800 shadow-2xl p-6">
+      <div class="flex items-center justify-between mb-4">
+        <h3 id="editModalTitle" class="font-extrabold text-lg">Edit Item</h3>
+        <button type="button" onclick="closeEditModal()" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div id="editModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-zinc-950 text-white border border-amber-400/60 px-4 py-3 rounded-2xl shadow-2xl text-xs font-semibold"></div>
+
+  <script>
+    const CFG = {
+      url: (window.AL_AMAL_CONFIG && window.AL_AMAL_CONFIG.supabaseUrl) || '',
+      key: (window.AL_AMAL_CONFIG && window.AL_AMAL_CONFIG.supabaseAnonKey) || ''
+    };
+    try {
+      const saved = JSON.parse(localStorage.getItem('amal_supabase_cfg') || '{}');
+      if (!CFG.url && saved.url) CFG.url = saved.url;
+      if (!CFG.key && saved.anonKey) CFG.key = saved.anonKey;
+    } catch (e) {}
+
+    let sb = null;
+    let currentTab = 'overview';
+    let state = {
+      settings: { brand_name: 'AL AMAL TRAVEL & TOURISM', hero_title: 'Your gateway to the world.', hero_subtitle: 'Visas, Umrah, flights, hotels, group tours, and airport transfers.', address: 'Office 42 DB Kud Wala Road, Tahseel Yazman, District Bahawalpur', phone_1: '0346 8841090', phone_2: '0320 1869635', email: 'Support@alamaltravel.com', whatsapp_number: '923468841090', hero_image: './images/hero.jpg', logo_image: './images/logo.png' },
+      bookings: [],
+      visas: [],
+      umrah: [],
+      tours: [],
+      promos: [],
+      users: [],
+      notifications: []
+    };
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 4000);
+    }
+
+    function toggleSidebar() { document.getElementById('sidebar').classList.toggle('-translate-x-full'); }
+    function toggleAdminTheme() {
+      const d = document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem('amal_theme', d ? 'dark' : 'light'); } catch (e) {}
+    }
+
+    async function init() {
+      try { if (localStorage.getItem('amal_theme') === 'dark') document.documentElement.classList.add('dark'); } catch (e) {}
+      if (CFG.url && CFG.key && window.supabase) {
+        sb = window.supabase.createClient(CFG.url, CFG.key);
+        const { data: { session } } = await sb.auth.getSession();
+        if (!session) {
+          document.getElementById('adminLoginGate').classList.remove('hidden');
+          lucide.createIcons();
+          return;
+        }
+        const { data: prof } = await sb.from('profiles').select('role').eq('id', session.user.id).maybeSingle();
+        if (prof && prof.role !== 'admin') {
+          document.getElementById('adminLoginGate').classList.remove('hidden');
+          const err = document.getElementById('admLoginErr');
+          err.textContent = 'Access denied: your account is not marked as admin in profiles.';
+          err.classList.remove('hidden');
+          lucide.createIcons();
+          return;
+        }
+        document.getElementById('dbBadge').textContent = 'Live Supabase Connected';
+        await loadAllData();
+      } else {
+        document.getElementById('dbBadge').textContent = 'Local Preview Mode';
+        loadLocalFallback();
+      }
+      document.getElementById('adminApp').classList.remove('hidden');
+      setTab('overview');
+    }
+
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById('admLoginEmail').value.trim();
+      const password = document.getElementById('admLoginPass').value;
+      const { error } = await sb.auth.signInWithPassword({ email, password });
+      if (error) {
+        const el = document.getElementById('admLoginErr');
+        el.textContent = error.message;
+        el.classList.remove('hidden');
+        return;
+      }
+      location.reload();
+    }
+
+    async function adminSignOut() {
+      if (sb) await sb.auth.signOut();
+      location.reload();
+    }
+
+    function loadLocalFallback() {
+      try {
+        state.bookings = JSON.parse(localStorage.getItem('amal_bookings') || '[]');
+        state.visas = JSON.parse(localStorage.getItem('amal_visas') || '[]');
+        state.umrah = JSON.parse(localStorage.getItem('amal_umrah') || '[]');
+        state.tours = JSON.parse(localStorage.getItem('amal_tours') || '[]');
+        state.promos = JSON.parse(localStorage.getItem('amal_promos') || '[]');
+      } catch (e) {}
+    }
+
+    async function loadAllData() {
+      if (!sb) return;
+      const [s, b, v, u, t, p, pr, n] = await Promise.all([
+        sb.from('site_settings').select('*').eq('id', 'main').maybeSingle(),
+        sb.from('bookings').select('*').order('created_at', { ascending: false }),
+        sb.from('visas').select('*').order('country'),
+        sb.from('umrah_packages').select('*'),
+        sb.from('tours').select('*'),
+        sb.from('promotions').select('*').order('created_at', { ascending: false }),
+        sb.from('profiles').select('*').order('created_at', { ascending: false }),
+        sb.from('notifications').select('*').order('created_at', { ascending: false }).limit(20)
+      ]);
+      if (s.data) state.settings = s.data;
+      state.bookings = b.data || [];
+      state.visas = v.data || [];
+      state.umrah = u.data || [];
+      state.tours = t.data || [];
+      state.promos = p.data || [];
+      state.users = pr.data || [];
+      state.notifications = n.data || [];
+    }
+
+    function setTab(tab) {
+      currentTab = tab;
+      const titles = { overview: 'Dashboard Overview', bookings: 'Bookings & Enquiries', promos: 'Limited-Time Promotional Offers', visas: 'Visas Manager', umrah: 'Umrah Packages', tours: 'Group Tours & Media', users: 'Registered Users Directory', push: '1-Click Push Notifications', settings: 'Site Branding & Supabase' };
+      document.getElementById('pageTitle').textContent = titles[tab] || 'Dashboard';
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = active
+          ? 'nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-amber-400 text-zinc-950 font-bold'
+          : 'nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl hover:bg-zinc-900 text-zinc-300';
+      });
+      renderTab();
+      lucide.createIcons();
+    }
+
+    async function uploadImageToStorage(file) {
+      if (!sb || !file) return null;
+      const ext = file.name.split('.').pop();
+      const path = `uploads/${Date.now()}-${Math.random().toString(36).slice(2)}.${ext}`;
+      const { error } = await sb.storage.from('site-media').upload(path, file, { upsert: true });
+      if (error) { showToast('Upload failed: ' + error.message); return null; }
+      const { data } = sb.storage.from('site-media').getPublicUrl(path);
+      return data.publicUrl;
+    }
+
+    function exportCsv(filename, rows) {
+      if (!rows.length) return showToast('No rows to export.');
+      const keys = Object.keys(rows[0]);
+      const csv = [keys.join(','), ...rows.map(r => keys.map(k => `"${String(r[k] ?? '').replace(/"/g, '""')}"`).join(','))].join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = filename;
+      a.click();
+    }
+
+    function renderTab() {
+      const el = document.getElementById('mainContent');
+      if (currentTab === 'overview') {
+        const pending = state.bookings.filter(b => (b.status || '').includes('Received')).length;
+        const activePromos = state.promos.filter(p => p.is_active).length;
+        el.innerHTML = `
+          <div class="grid grid-cols-2 lg:grid-cols-6 gap-4 mb-6">
+            ${[
+              { label: 'Total Bookings', val: state.bookings.length, icon: 'clipboard-list' },
+              { label: 'Pending Action', val: pending, icon: 'clock' },
+              { label: 'Active Visas', val: state.visas.length, icon: 'stamp' },
+              { label: 'Umrah Pkgs', val: state.umrah.length, icon: 'moon-star' },
+              { label: 'Group Tours', val: state.tours.length, icon: 'compass' },
+              { label: 'Registered Users', val: state.users.length, icon: 'users' }
+            ].map(k => `
+              <div class="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 shadow-sm">
+                <div class="flex items-center justify-between text-zinc-500 text-xs font-semibold"><span>${k.label}</span><i data-lucide="${k.icon}" class="w-4 h-4 text-amber-500"></i></div>
+                <div class="text-2xl font-extrabold mt-2">${k.val}</div>
+              </div>`).join('')}
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-2 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-5">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="font-extrabold">Recent Bookings &amp; Enquiries</h3>
+                <button type="button" onclick="setTab('bookings')" class="text-xs font-bold text-amber-600 dark:text-amber-400">View All →</button>
+              </div>
+              <div class="space-y-2 text-xs">
+                ${state.bookings.slice(0, 6).map((b, i) => `
+                  <div onclick="openBookingDrawer(${i})" class="cursor-pointer p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800/60 hover:border-amber-400 border border-transparent flex items-center justify-between gap-3">
+                    <div><strong>${b.ref}</strong> · ${b.item}<div class="text-zinc-500">${b.customer_name || b.name || '-'} · ${b.phone || '-'}</div></div>
+                    <span class="px-2.5 py-1 rounded-full bg-amber-400/15 text-amber-700 dark:text-amber-300 font-bold">${b.status}</span>
+                  </div>`).join('') || '<p class="text-zinc-500">No bookings yet.</p>'}
+              </div>
+            </div>
+            <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-5 space-y-3">
+              <h3 class="font-extrabold">Quick Actions</h3>
+              <button type="button" onclick="setTab('promos')" class="w-full py-2.5 px-4 rounded-xl brand-gradient text-zinc-950 font-bold text-xs text-left">+ Launch Limited-Time Offer (${activePromos} active)</button>
+              <button type="button" onclick="setTab('push')" class="w-full py-2.5 px-4 rounded-xl bg-zinc-900 dark:bg-zinc-800 text-white font-bold text-xs text-left">Send 1-Click Push Notification</button>
+              <button type="button" onclick="exportCsv('al-amal-bookings.csv', state.bookings)" class="w-full py-2.5 px-4 rounded-xl border border-zinc-300 dark:border-zinc-700 font-bold text-xs text-left">Export All Bookings (.CSV)</button>
+            </div>
+          </div>`;
+      } else if (currentTab === 'bookings') {
+        el.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <input id="bkSearch" oninput="filterBookingsTable()" placeholder="Search ref, name, phone, service..." class="px-4 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-300 dark:border-zinc-700 text-xs w-full sm:w-72" />
+            <button type="button" onclick="exportCsv('al-amal-bookings.csv', state.bookings)" class="px-4 py-2 rounded-xl bg-zinc-900 dark:bg-amber-400 text-white dark:text-zinc-950 font-bold text-xs">Export CSV</button>
+          </div>
+          <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-zinc-50 dark:bg-zinc-800 text-zinc-500">
+                <tr><th class="p-3.5">Ref</th><th class="p-3.5">Customer</th><th class="p-3.5">Service / Package</th><th class="p-3.5">City</th><th class="p-3.5">Status</th><th class="p-3.5">Actions</th></tr>
+              </thead>
+              <tbody id="bkTableBody" class="divide-y divide-zinc-200 dark:divide-zinc-800"></tbody>
+            </table>
+          </div>`;
+        filterBookingsTable();
+      } else if (currentTab === 'promos') {
+        el.innerHTML = `
+          <div class="flex justify-between items-center mb-4">
+            <p class="text-xs text-zinc-500">Active, non-expired offers appear automatically on the live homepage with a countdown timer.</p>
+            <button type="button" onclick="openPromoModal()" class="px-4 py-2 rounded-xl brand-gradient text-zinc-950 font-bold text-xs">+ Add Promo Offer</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${state.promos.map((p, i) => `
+              <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-sm">
+                <img src="${p.image_url || './images/dubai.jpg'}" class="w-full h-36 object-cover" />
+                <div class="p-4 text-xs space-y-2">
+                  <div class="flex justify-between items-center"><span class="font-extrabold text-amber-600 dark:text-amber-400">${p.discount_label}</span><span class="px-2 py-0.5 rounded-full ${p.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-zinc-200 text-zinc-600'} font-bold">${p.is_active ? 'Active' : 'Paused'}</span></div>
+                  <div class="font-bold text-sm">${p.title}</div>
+                  <div class="text-zinc-500">Code: ${p.promo_code || '-'} · Expires: ${new Date(p.expires_at).toLocaleString()}</div>
+                  <div class="flex gap-2 pt-2">
+                    <button type="button" onclick="openPromoModal(${i})" class="flex-1 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 font-bold">Edit</button>
+                    <button type="button" onclick="deletePromo(${i})" class="px-3 py-1.5 rounded-lg bg-red-100 text-red-600 font-bold">Delete</button>
+                  </div>
+                </div>
+              </div>`).join('') || '<div class="col-span-full p-8 text-center text-xs text-zinc-500 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800">No promotional offers yet. Click "+ Add Promo Offer" to launch one!</div>'}
+          </div>`;
+      } else if (currentTab === 'visas') {
+        el.innerHTML = `
+          <div class="flex justify-between items-center mb-4">
+            <p class="text-xs text-zinc-500">${state.visas.length} destinations configured.</p>
+            <button type="button" onclick="openVisaEditModal()" class="px-4 py-2 rounded-xl brand-gradient text-zinc-950 font-bold text-xs">+ Add Visa</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            ${state.visas.map((v, i) => `
+              <div class="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs flex justify-between items-center">
+                <div><div class="font-bold text-sm">${v.country}</div><div class="text-zinc-500">${v.region} · PKR ${Number(v.price).toLocaleString()} · ${v.processing_time || v.time}</div></div>
+                <div class="flex gap-1.5">
+                  <button type="button" onclick="openVisaEditModal(${i})" class="px-2.5 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 font-bold">Edit</button>
+                  <button type="button" onclick="deleteRecord('visas', '${v.id}', ${i})" class="px-2.5 py-1.5 rounded-lg bg-red-100 text-red-600 font-bold">Del</button>
+                </div>
+              </div>`).join('')}
+          </div>`;
+      } else if (currentTab === 'umrah') {
+        el.innerHTML = `
+          <div class="flex justify-between items-center mb-4">
+            <p class="text-xs text-zinc-500">Manage Umrah departures, flight details, and hotel combinations.</p>
+            <button type="button" onclick="openUmrahEditModal()" class="px-4 py-2 rounded-xl brand-gradient text-zinc-950 font-bold text-xs">+ Add Umrah Package</button>
+          </div>
+          <div class="space-y-3">
+            ${state.umrah.map((u, i) => `
+              <div class="p-4 rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-xs flex flex-wrap justify-between items-center gap-3">
+                <div><div class="font-bold text-sm">${u.id} · ${u.title}</div><div class="text-zinc-500">${u.flight} · ${(u.hotels || []).length} hotel combinations</div></div>
+                <div class="flex gap-2">
+                  <button type="button" onclick="openUmrahEditModal(${i})" class="px-3 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 font-bold">Edit Details &amp; Hotels</button>
+                  <button type="button" onclick="deleteRecord('umrah_packages', '${u.id}', ${i})" class="px-3 py-1.5 rounded-lg bg-red-100 text-red-600 font-bold">Delete</button>
+                </div>
+              </div>`).join('')}
+          </div>`;
+      } else if (currentTab === 'tours') {
+        el.innerHTML = `
+          <div class="flex justify-between items-center mb-4">
+            <p class="text-xs text-zinc-500">Add, edit, or upload new cover photos for Group &amp; Private Tours.</p>
+            <button type="button" onclick="openTourEditModal()" class="px-4 py-2 rounded-xl brand-gradient text-zinc-950 font-bold text-xs">+ Add Tour</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${state.tours.map((t, i) => `
+              <div class="rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 overflow-hidden text-xs">
+                <img src="${t.image_url || t.img || './images/istanbul.jpg'}" class="w-full h-36 object-cover" />
+                <div class="p-4">
+                  <div class="font-bold text-sm">${t.title}</div>
+                  <div class="text-zinc-500 mt-0.5">${t.country} · ${t.days} · PKR ${Number(t.price).toLocaleString()}</div>
+                  <div class="flex gap-2 mt-3">
+                    <button type="button" onclick="openTourEditModal(${i})" class="flex-1 py-1.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 font-bold">Edit / Photo</button>
+                    <button type="button" onclick="deleteRecord('tours', '${t.id}', ${i})" class="px-3 py-1.5 rounded-lg bg-red-100 text-red-600 font-bold">Del</button>
+                  </div>
+                </div>
+              </div>`).join('')}
+          </div>`;
+      } else if (currentTab === 'users') {
+        el.innerHTML = `
+          <div class="flex justify-between items-center mb-4">
+            <p class="text-xs text-zinc-500">${state.users.length} registered user profiles.</p>
+            <button type="button" onclick="exportCsv('al-amal-users.csv', state.users)" class="px-4 py-2 rounded-xl bg-zinc-900 dark:bg-amber-400 text-white dark:text-zinc-950 font-bold text-xs">Export Users CSV</button>
+          </div>
+          <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-zinc-50 dark:bg-zinc-800 text-zinc-500"><tr><th class="p-3.5">Name</th><th class="p-3.5">Email</th><th class="p-3.5">Role</th><th class="p-3.5">Joined</th><th class="p-3.5">Action</th></tr></thead>
+              <tbody class="divide-y divide-zinc-200 dark:divide-zinc-800">
+                ${state.users.map((u, i) => `
+                  <tr>
+                    <td class="p-3.5 font-bold">${u.full_name || '-'}</td>
+                    <td class="p-3.5">${u.email || '-'}</td>
+                    <td class="p-3.5"><span class="px-2 py-0.5 rounded-full font-bold ${u.role === 'admin' ? 'bg-amber-400/20 text-amber-600' : 'bg-zinc-200 dark:bg-zinc-800'}">${u.role}</span></td>
+                    <td class="p-3.5 text-zinc-500">${u.created_at ? new Date(u.created_at).toLocaleDateString() : '-'}</td>
+                    <td class="p-3.5"><button type="button" onclick="toggleUserRole(${i})" class="px-2.5 py-1 rounded-lg bg-zinc-100 dark:bg-zinc-800 font-semibold">${u.role === 'admin' ? 'Make Customer' : 'Make Admin'}</button></td>
+                  </tr>`).join('') || '<tr><td colspan="5" class="p-6 text-center text-zinc-500">No users loaded (requires Supabase Admin login).</td></tr>'}
+              </tbody>
+            </table>
+          </div>`;
+      } else if (currentTab === 'push') {
+        el.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <form onsubmit="sendPushBroadcast(event)" class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-6 space-y-4">
+              <h3 class="font-extrabold text-base">1-Click Push Notification to All Users</h3>
+              <div><label class="text-xs font-bold text-zinc-500">Notification Title</label><input id="pushTitle" required placeholder="e.g. Flash Umrah Discount — 15% OFF!" class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-sm" /></div>
+              <div><label class="text-xs font-bold text-zinc-500">Message</label><textarea id="pushMsg" required rows="3" placeholder="Book your December Umrah or Dubai Visa before Friday to save PKR 15,000..." class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-sm"></textarea></div>
+              <div><label class="text-xs font-bold text-zinc-500">Target Link</label><input id="pushLink" value="#offers" class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 text-sm" /></div>
+              <label class="flex items-center gap-2 text-xs font-semibold"><input id="pushEmailBlast" type="checkbox" checked class="accent-amber-400 w-4 h-4" /> Also send Email Blast to all registered users (${state.users.length}) via Resend</label>
+              <button type="submit" class="w-full py-3 rounded-xl brand-gradient text-zinc-950 font-extrabold text-sm">Send Push Notification Now</button>
+            </form>
+            <div class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-6">
+              <h3 class="font-extrabold text-base mb-3">Recent Broadcast History</h3>
+              <div class="space-y-2 text-xs">
+                ${state.notifications.map(n => `<div class="p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800"><div class="font-bold">${n.title}</div><div class="text-zinc-500 mt-0.5">${n.message}</div></div>`).join('') || '<p class="text-zinc-500">No broadcasts sent yet.</p>'}
+              </div>
+            </div>
+          </div>`;
+      } else if (currentTab === 'settings') {
+        const s = state.settings;
+        el.innerHTML = `
+          <form onsubmit="saveAllSettings(event)" class="bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200 dark:border-zinc-800 p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div><label class="font-bold text-zinc-500">Brand Name</label><input id="stBrand" value="${s.brand_name || ''}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /></div>
+            <div><label class="font-bold text-zinc-500">Hero Title</label><input id="stHeroTitle" value="${s.hero_title || ''}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /></div>
+            <div class="sm:col-span-2"><label class="font-bold text-zinc-500">Hero Subtitle</label><textarea id="stHeroSub" rows="2" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700">${s.hero_subtitle || ''}</textarea></div>
+            <div class="sm:col-span-2"><label class="font-bold text-zinc-500">Office Address</label><input id="stAddr" value="${s.address || ''}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /></div>
+            <div><label class="font-bold text-zinc-500">Phone 1</label><input id="stP1" value="${s.phone_1 || ''}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /></div>
+            <div><label class="font-bold text-zinc-500">Phone 2</label><input id="stP2" value="${s.phone_2 || ''}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /></div>
+            <div><label class="font-bold text-zinc-500">Email</label><input id="stEmail" value="${s.email || ''}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /></div>
+            <div><label class="font-bold text-zinc-500">WhatsApp (92...)</label><input id="stWa" value="${s.whatsapp_number || ''}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /></div>
+            <div class="sm:col-span-2"><button type="submit" class="px-6 py-2.5 rounded-xl brand-gradient text-zinc-950 font-bold">Save Site Settings</button></div>
+          </form>`;
+      }
+    }
+
+    function filterBookingsTable() {
+      const q = (document.getElementById('bkSearch')?.value || '').toLowerCase();
+      const rows = state.bookings.filter(b => JSON.stringify(b).toLowerCase().includes(q));
+      document.getElementById('bkTableBody').innerHTML = rows.map(b => {
+        const idx = state.bookings.indexOf(b);
+        return `
+          <tr class="hover:bg-zinc-50 dark:hover:bg-zinc-800/50">
+            <td class="p-3.5 font-bold">${b.ref}</td>
+            <td class="p-3.5"><div>${b.customer_name || b.name || '-'}</div><div class="text-zinc-500">${b.phone || '-'}</div></td>
+            <td class="p-3.5">${b.item}</td>
+            <td class="p-3.5">${b.city || '-'}</td>
+            <td class="p-3.5"><span class="px-2 py-0.5 rounded-full bg-amber-400/15 text-amber-700 dark:text-amber-300 font-bold">${b.status}</span></td>
+            <td class="p-3.5"><button type="button" onclick="openBookingDrawer(${idx})" class="px-3 py-1 rounded-lg bg-zinc-900 dark:bg-amber-400 text-white dark:text-zinc-950 font-bold">Manage</button></td>
+          </tr>`;
+      }).join('') || '<tr><td colspan="6" class="p-6 text-center text-zinc-500">No matching bookings.</td></tr>';
+    }
+
+    function openBookingDrawer(idx) {
+      const b = state.bookings[idx];
+      if (!b) return;
+      document.getElementById('bookingDrawer').classList.remove('hidden');
+      const waMsg = encodeURIComponent(`Assalam o Alaikum ${b.customer_name || b.name}, regarding your Al Amal Travel booking (${b.ref}) for ${b.item}: `);
+      document.getElementById('bookingDrawerBody').innerHTML = `
+        <div class="flex items-center justify-between pb-4 border-b border-zinc-200 dark:border-zinc-800">
+          <div><div class="text-xs text-amber-600 font-bold">${b.ref}</div><h3 class="font-extrabold text-lg">${b.item}</h3></div>
+          <button type="button" onclick="document.getElementById('bookingDrawer').classList.add('hidden')" class="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form onsubmit="saveBookingEdit(event, ${idx})" class="mt-4 space-y-3 text-xs">
+          <div><label class="font-bold text-zinc-500">Customer Name</label><input id="bkName" value="${b.customer_name || b.name || ''}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /></div>
+          <div><label class="font-bold text-zinc-500">Phone</label><input id="bkPhone" value="${b.phone || ''}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /></div>
+          <div><label class="font-bold text-zinc-500">Email</label><input id="bkEmail" value="${b.email || ''}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /></div>
+          <div><label class="font-bold text-zinc-500">Status</label>
+            <select id="bkStatus" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700">
+              ${['Received · Advisor Assigned', 'Visa In Process', 'Confirmed', 'Completed', 'Cancelled'].map(s => `<option ${b.status === s ? 'selected' : ''}>${s}</option>`).join('')}
+            </select>
+          </div>
+          <div><label class="font-bold text-zinc-500">Internal Advisor Notes</label><textarea id="bkAdminNotes" rows="3" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700">${b.admin_notes || ''}</textarea></div>
+          <button type="submit" class="w-full py-2.5 rounded-xl brand-gradient text-zinc-950 font-bold">Save Changes &amp; Email Customer</button>
+          <div class="grid grid-cols-2 gap-2 pt-2">
+            <a href="https://wa.me/${(b.phone || '').replace(/[^0-9]/g, '')}?text=${waMsg}" target="_blank" class="py-2 rounded-xl bg-emerald-600 text-white font-bold text-center">WhatsApp Client</a>
+            <button type="button" onclick="deleteBooking(${idx})" class="py-2 rounded-xl bg-red-100 text-red-600 font-bold">Delete Booking</button>
+          </div>
+        </form>`;
+      lucide.createIcons();
+    }
+
+    async function saveBookingEdit(e, idx) {
+      e.preventDefault();
+      const b = state.bookings[idx];
+      b.customer_name = document.getElementById('bkName').value;
+      b.phone = document.getElementById('bkPhone').value;
+      b.email = document.getElementById('bkEmail').value;
+      b.status = document.getElementById('bkStatus').value;
+      b.admin_notes = document.getElementById('bkAdminNotes').value;
+      if (sb) await sb.from('bookings').update({ customer_name: b.customer_name, phone: b.phone, email: b.email, status: b.status, admin_notes: b.admin_notes }).eq('ref', b.ref);
+      fetch('/api/send-email', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ type: 'status_update', ref: b.ref, item: b.item, name: b.customer_name, phone: b.phone, email: b.email, status: b.status }) }).catch(() => {});
+      document.getElementById('bookingDrawer').classList.add('hidden');
+      renderTab();
+      showToast('Booking updated!');
+    }
+
+    async function deleteBooking(idx) {
+      const b = state.bookings[idx];
+      if (sb && b.id) await sb.from('bookings').delete().eq('id', b.id);
+      state.bookings.splice(idx, 1);
+      document.getElementById('bookingDrawer').classList.add('hidden');
+      renderTab();
+      showToast('Booking deleted.');
+    }
+
+    function closeEditModal() { document.getElementById('editModal').classList.add('hidden'); }
+
+    function openPromoModal(idx) {
+      const p = idx !== undefined ? state.promos[idx] : { title: '', subtitle: '', discount_label: 'LIMITED OFFER', promo_code: 'ALAMAL10', image_url: './images/dubai.jpg', expires_at: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 16), is_active: true };
+      document.getElementById('editModalTitle').textContent = idx !== undefined ? 'Edit Promotional Offer' : 'New Promotional Offer';
+      document.getElementById('editModalBody').innerHTML = `
+        <form onsubmit="savePromo(event, ${idx !== undefined ? idx : -1})" class="space-y-3 text-xs">
+          <input id="prTitle" required value="${p.title}" placeholder="Offer Title (e.g. Eid Umrah Flash Sale)" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+          <input id="prSub" value="${p.subtitle || ''}" placeholder="Short Subtitle" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="prBadge" required value="${p.discount_label}" placeholder="Badge (e.g. 20% OFF)" class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+            <input id="prCode" value="${p.promo_code || ''}" placeholder="Promo Code" class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+          </div>
+          <div><label class="font-bold text-zinc-500">Image URL (or upload below)</label><input id="prImg" value="${p.image_url || './images/dubai.jpg'}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+            <input type="file" accept="image/*" onchange="handleFileUpload(this, 'prImg')" class="mt-1.5 text-[11px]" />
+          </div>
+          <div><label class="font-bold text-zinc-500">Expires At</label><input id="prExp" type="datetime-local" required value="${new Date(p.expires_at).toISOString().slice(0, 16)}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" /></div>
+          <label class="flex items-center gap-2 font-bold"><input id="prActive" type="checkbox" ${p.is_active ? 'checked' : ''} class="accent-amber-400" /> Active on Live Site</label>
+          <button type="submit" class="w-full py-2.5 rounded-xl brand-gradient text-zinc-950 font-bold">Save Promotional Offer</button>
+        </form>`;
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    async function handleFileUpload(input, targetId) {
+      const url = await uploadImageToStorage(input.files[0]);
+      if (url) { document.getElementById(targetId).value = url; showToast('Image uploaded to Supabase Storage!'); }
+    }
+
+    async function savePromo(e, idx) {
+      e.preventDefault();
+      const row = {
+        title: document.getElementById('prTitle').value,
+        subtitle: document.getElementById('prSub').value,
+        discount_label: document.getElementById('prBadge').value,
+        promo_code: document.getElementById('prCode').value,
+        image_url: document.getElementById('prImg').value,
+        expires_at: new Date(document.getElementById('prExp').value).toISOString(),
+        is_active: document.getElementById('prActive').checked
+      };
+      if (sb) {
+        if (idx >= 0 && state.promos[idx]?.id) await sb.from('promotions').update(row).eq('id', state.promos[idx].id);
+        else { const { data } = await sb.from('promotions').insert(row).select().single(); if (data) row.id = data.id; }
+      }
+      if (idx >= 0) state.promos[idx] = { ...state.promos[idx], ...row };
+      else state.promos.unshift(row);
+      closeEditModal();
+      renderTab();
+      showToast('Promotional offer saved!');
+    }
+
+    async function deletePromo(idx) {
+      const p = state.promos[idx];
+      if (sb && p.id) await sb.from('promotions').delete().eq('id', p.id);
+      state.promos.splice(idx, 1);
+      renderTab();
+    }
+
+    function openVisaEditModal(idx) {
+      const v = idx !== undefined ? state.visas[idx] : { country: '', region: 'Middle East', price: 35000, processing_time: '3–5 Working Days', validity: '60 Days', docs: ['Passport scan', 'CNIC copy', 'Photo'] };
+      document.getElementById('editModalTitle').textContent = idx !== undefined ? 'Edit Visa' : 'Add Visa';
+      document.getElementById('editModalBody').innerHTML = `
+        <form onsubmit="saveVisa(event, ${idx !== undefined ? idx : -1})" class="space-y-3 text-xs">
+          <input id="vsCountry" required value="${v.country}" placeholder="Country" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+          <input id="vsRegion" required value="${v.region}" placeholder="Region" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="vsPrice" type="number" required value="${v.price}" placeholder="PKR Price" class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+            <input id="vsTime" required value="${v.processing_time || v.time || ''}" placeholder="Processing Time" class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+          </div>
+          <input id="vsVal" required value="${v.validity || '60 Days'}" placeholder="Validity" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+          <textarea id="vsDocs" rows="2" placeholder="Documents (comma separated)" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700">${(v.docs || []).join(', ')}</textarea>
+          <button type="submit" class="w-full py-2.5 rounded-xl brand-gradient text-zinc-950 font-bold">Save Visa</button>
+        </form>`;
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    async function saveVisa(e, idx) {
+      e.preventDefault();
+      const row = {
+        country: document.getElementById('vsCountry').value,
+        region: document.getElementById('vsRegion').value,
+        price: Number(document.getElementById('vsPrice').value),
+        processing_time: document.getElementById('vsTime').value,
+        validity: document.getElementById('vsVal').value,
+        docs: document.getElementById('vsDocs').value.split(',').map(s => s.trim()).filter(Boolean)
+      };
+      if (sb) {
+        if (idx >= 0 && state.visas[idx]?.id) await sb.from('visas').update(row).eq('id', state.visas[idx].id);
+        else { const { data } = await sb.from('visas').insert(row).select().single(); if (data) row.id = data.id; }
+      }
+      if (idx >= 0) state.visas[idx] = { ...state.visas[idx], ...row };
+      else state.visas.unshift(row);
+      closeEditModal(); renderTab(); showToast('Visa saved!');
+    }
+
+    function openTourEditModal(idx) {
+      const t = idx !== undefined ? state.tours[idx] : { title: '', type: 'Group Tour', country: '', days: '5 Days', price: 145000, image_url: './images/istanbul.jpg', note: '' };
+      document.getElementById('editModalTitle').textContent = idx !== undefined ? 'Edit Tour' : 'Add Tour';
+      document.getElementById('editModalBody').innerHTML = `
+        <form onsubmit="saveTour(event, ${idx !== undefined ? idx : -1})" class="space-y-3 text-xs">
+          <input id="trTitle" required value="${t.title}" placeholder="Tour Title" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="trCountry" required value="${t.country}" placeholder="Country" class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+            <input id="trDays" required value="${t.days}" placeholder="Days" class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <select id="trType" class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700"><option ${t.type === 'Group Tour' ? 'selected' : ''}>Group Tour</option><option ${t.type === 'Private Tour' ? 'selected' : ''}>Private Tour</option></select>
+            <input id="trPrice" type="number" required value="${t.price}" placeholder="PKR Price" class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+          </div>
+          <div><label class="font-bold text-zinc-500">Cover Image URL or Upload</label><input id="trImg" value="${t.image_url || t.img || './images/istanbul.jpg'}" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+            <input type="file" accept="image/*" onchange="handleFileUpload(this, 'trImg')" class="mt-1.5 text-[11px]" />
+          </div>
+          <textarea id="trNote" rows="2" placeholder="Highlights / Notes" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700">${t.note || ''}</textarea>
+          <button type="submit" class="w-full py-2.5 rounded-xl brand-gradient text-zinc-950 font-bold">Save Tour</button>
+        </form>`;
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    async function saveTour(e, idx) {
+      e.preventDefault();
+      const row = {
+        title: document.getElementById('trTitle').value,
+        type: document.getElementById('trType').value,
+        country: document.getElementById('trCountry').value,
+        days: document.getElementById('trDays').value,
+        price: Number(document.getElementById('trPrice').value),
+        image_url: document.getElementById('trImg').value,
+        note: document.getElementById('trNote').value
+      };
+      if (sb) {
+        if (idx >= 0 && state.tours[idx]?.id) await sb.from('tours').update(row).eq('id', state.tours[idx].id);
+        else { const { data } = await sb.from('tours').insert(row).select().single(); if (data) row.id = data.id; }
+      }
+      if (idx >= 0) state.tours[idx] = { ...state.tours[idx], ...row };
+      else state.tours.unshift(row);
+      closeEditModal(); renderTab(); showToast('Tour saved!');
+    }
+
+    function openUmrahEditModal(idx) {
+      const u = idx !== undefined ? state.umrah[idx] : { id: 'UP-' + Math.floor(100000 + Math.random() * 900000), title: '', badge: 'Available', flight: 'PIA Direct', child_price: 239000, infant_price: 97000, hotels: [{ makkah: 'Ajwa Ziyafa (Shuttle)', madinah: 'Najoom Al Fiddi', sharing: 259502, quad: 264456, triple: 272713, double: 289228 }] };
+      document.getElementById('editModalTitle').textContent = idx !== undefined ? `Edit ${u.id}` : 'Add Umrah Package';
+      document.getElementById('editModalBody').innerHTML = `
+        <form onsubmit="saveUmrah(event, ${idx !== undefined ? idx : -1}, '${u.id}')" class="space-y-3 text-xs">
+          <input id="umTitle" required value="${u.title}" placeholder="Package Title" class="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+          <div class="grid grid-cols-2 gap-2">
+            <input id="umBadge" required value="${u.badge}" placeholder="Badge" class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+            <input id="umFlight" required value="${u.flight}" placeholder="Airline & Baggage" class="px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700" />
+          </div>
+          <div><label class="font-bold text-zinc-500">Hotels JSON (Makkah, Madinah, Sharing, Quad, Triple, Double)</label>
+            <textarea id="umHotels" rows="5" class="w-full mt-1 px-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-800 border border-zinc-300 dark:border-zinc-700 font-mono text-[11px]">${JSON.stringify(u.hotels || [], null, 2)}</textarea>
+          </div>
+          <button type="submit" class="w-full py-2.5 rounded-xl brand-gradient text-zinc-950 font-bold">Save Umrah Package</button>
+        </form>`;
+      document.getElementById('editModal').classList.remove('hidden');
+    }
+
+    async function saveUmrah(e, idx, id) {
+      e.preventDefault();
+      let hotels = [];
+      try { hotels = JSON.parse(document.getElementById('umHotels').value); } catch (err) { return showToast('Invalid Hotels JSON'); }
+      const row = { id, title: document.getElementById('umTitle').value, badge: document.getElementById('umBadge').value, flight: document.getElementById('umFlight').value, child_price: 239000, infant_price: 97000, hotels };
+      if (sb) await sb.from('umrah_packages').upsert(row);
+      if (idx >= 0) state.umrah[idx] = row; else state.umrah.unshift(row);
+      closeEditModal(); renderTab(); showToast('Umrah package saved!');
+    }
+
+    async function deleteRecord(table, id, idx) {
+      if (sb && id && id !== 'undefined') await sb.from(table).delete().eq('id', id);
+      const map = { visas: 'visas', tours: 'tours', umrah_packages: 'umrah' };
+      state[map[table]].splice(idx, 1);
+      renderTab();
+      showToast('Deleted.');
+    }
+
+    async function toggleUserRole(idx) {
+      const u = state.users[idx];
+      const next = u.role === 'admin' ? 'customer' : 'admin';
+      if (sb) await sb.from('profiles').update({ role: next }).eq('id', u.id);
+      u.role = next;
+      renderTab();
+      showToast(`Updated ${u.email} to ${next}`);
+    }
+
+    async function sendPushBroadcast(e) {
+      e.preventDefault();
+      const title = document.getElementById('pushTitle').value;
+      const message = document.getElementById('pushMsg').value;
+      const link_url = document.getElementById('pushLink').value;
+      const emailBlast = document.getElementById('pushEmailBlast').checked;
+
+      if (sb) await sb.from('notifications').insert({ title, message, link_url });
+      state.notifications.unshift({ title, message, link_url });
+
+      if (emailBlast) {
+        const recipients = state.users.map(u => u.email).filter(Boolean);
+        await fetch('/api/broadcast', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, message, linkUrl: link_url, recipients }) }).catch(() => {});
+      }
+      renderTab();
+      showToast('Push notification sent to all users!');
+    }
+
+    async function saveAllSettings(e) {
+      e.preventDefault();
+      state.settings = {
+        ...state.settings,
+        brand_name: document.getElementById('stBrand').value,
+        hero_title: document.getElementById('stHeroTitle').value,
+        hero_subtitle: document.getElementById('stHeroSub').value,
+        address: document.getElementById('stAddr').value,
+        phone_1: document.getElementById('stP1').value,
+        phone_2: document.getElementById('stP2').value,
+        email: document.getElementById('stEmail').value,
+        whatsapp_number: document.getElementById('stWa').value
+      };
+      if (sb) await sb.from('site_settings').upsert({ id: 'main', ...state.settings });
+      showToast('Site settings saved to Supabase!');
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
